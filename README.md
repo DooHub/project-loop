@@ -76,3 +76,15 @@ Codex는 PostModelRequest가 제공한 사용량을 합산합니다. Claude는 t
 Claude 대화 기록은 비동기로 저장되므로 다음 훅이나 report 명령에서 지연된 사용량을 다시 수집합니다. 대화 기록 내부 형식은 Claude 버전에 따라 달라질 수 있습니다. 현재 어댑터는 message.id와 message.usage를 가진 JSONL 형식을 처리합니다. [Claude Code 모니터링 문서](https://code.claude.com/docs/en/monitoring-usage)
 
 자세한 승인 순서, 경로 대소문자와 권한 문제 해결은 [Manual.html](loop/Manual.html)을 참고하세요.
+
+## License
+
+이 저장소의 소스 코드와 문서는 MIT License로 제공합니다.
+자세한 내용은 [LICENSE](LICENSE)를 참고하세요.
+
+## Audio
+
+`loop/Sound/Everything_Aligned.mp3`는 Google Gemini를 이용해
+생성한 완료 알림 음원입니다.
+
+이 음원은 위 MIT License 적용 범위에서 제외됩니다.
