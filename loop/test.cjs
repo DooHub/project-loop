@@ -183,6 +183,33 @@ async function test() {
     child.on('error', reject);
     child.on('exit', code => code === 0 ? resolve() : reject(Error(stderr)));
   })));
+  if (process.platform === 'win32') {
+    // Exercise the real launcher after its Node process exits, without opening a GUI.
+    const skill = path.dirname(installedMain);
+    const marker = path.join(project, 'notification-test.json');
+    const mockDialog = [
+      'param([string]$Mode,[int]$Turn,[string]$ProjectRoot,[string]$SoundPath)',
+      'Start-Sleep -Milliseconds 500',
+      '$result = @{mode=$Mode;turn=$Turn;project=$ProjectRoot;sound=$SoundPath} | ConvertTo-Json',
+      '[IO.File]::WriteAllText((Join-Path $ProjectRoot "notification-test.json"),$result)'
+    ].join('\n');
+    fs.writeFileSync(path.join(skill, 'dialog.ps1'), '\uFEFF' + mockDialog);
+    const runner = path.join(directory, 'notification-runner.cjs');
+    const notification = path.join(skill, 'notification.cjs');
+    fs.writeFileSync(runner, 'require(' + JSON.stringify(notification) + ').showDialog('
+      + JSON.stringify(project) + ',"done",9999);');
+    execute(runner, []);
+    const deadline = Date.now() + 10000;
+    while (!fs.existsSync(marker) && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(fs.existsSync(marker), 'Notification must execute after the launcher exits');
+    const launched = readJson(marker);
+    assert.equal(launched.mode, 'done');
+    assert.equal(launched.turn, 9999);
+    assert.equal(launched.project, project);
+    assert.equal(launched.sound, path.join(skill, 'Sound', 'Everything_Aligned.mp3'));
+  }
   console.log('PASS isolated skill install, both agents, idempotency, project isolation, legacy migration, Codex lifecycle, Claude lifecycle, delayed/deduplicated tokens, review, concurrency and bundled sound');
 }
 

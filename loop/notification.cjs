@@ -1,6 +1,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
+
+const quotePowerShell = value => "'" + String(value).replaceAll("'", "''") + "'";
+const encodePowerShell = command => Buffer.from(command, 'utf16le').toString('base64');
 
 function soundPath(project) {
   const settingsFiles = [
@@ -25,13 +28,28 @@ function showDialog(project, mode, id) {
     '-Turn', String(id ?? 0), '-ProjectRoot', project
   ];
   if (mode === 'done') {
-    try { args.push('-SoundPath', soundPath(project)); }
-    catch { args.push('-SoundPath', path.join(__dirname, 'Sound', 'Everything_Aligned.mp3')); }
-    const child = spawn('powershell.exe', args, {
-      detached: true, stdio: 'ignore', windowsHide: true
+    let sound;
+    try { sound = soundPath(project); }
+    catch { sound = path.join(__dirname, 'Sound', 'Everything_Aligned.mp3'); }
+    const script = path.join(__dirname, 'dialog.ps1');
+    const notification = '& ' + quotePowerShell(script)
+      + ' -Mode done -Turn ' + quotePowerShell(id ?? 0)
+      + ' -ProjectRoot ' + quotePowerShell(project)
+      + ' -SoundPath ' + quotePowerShell(sound);
+    // Start-Process gives the GUI its own Windows process without DETACHED_PROCESS,
+    // which can cause Windows PowerShell to exit before running a script.
+    const launch = 'Start-Process -FilePath '
+      + quotePowerShell(path.join(process.env.SystemRoot || 'C:/Windows',
+        'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'))
+      + ' -WindowStyle Hidden -ArgumentList '
+      + "'-NoProfile','-ExecutionPolicy','RemoteSigned','-STA','-EncodedCommand',"
+      + quotePowerShell(encodePowerShell(notification));
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-EncodedCommand', encodePowerShell(launch)], {
+      encoding: 'utf8', windowsHide: true, timeout: 10000
     });
-    child.on('error', error => console.error('완료 알림 실행 실패. ' + error.message));
-    child.unref();
+    if (result.status !== 0) {
+      console.error('완료 알림 실행 실패. ' + (result.error?.message || result.stderr));
+    }
     return;
   }
   const result = spawnSync('powershell.exe', args, {
